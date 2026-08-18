@@ -1,0 +1,59 @@
+{
+    "name": "i.MX6ULL Industrial Image Acquisition Terminal",
+    "maintainer": "Independent Developer",
+    "hostOperatingsystem": [
+        "Linux"
+    ],
+    "environment": [
+        "Make",
+        "arm-buildroot-linux-gnueabihf toolchain"
+    ],
+    "description": "Embedded Linux industrial image acquisition terminal for i.MX6ULL: V4L2/UVC capture, LVGL framebuffer preview, touch capture, reliable BMP album storage, hot-plug recovery, runtime metrics and BusyBox/SysV deployment.",
+    "settings": [
+        {
+            "type": "dropdown",
+            "label": "Color Depth",
+            "options": [
+                {
+                    "name": "16 (RGB565)",
+                    "value": "16"
+                },
+                {
+                    "name": "24 (RGB888)",
+                    "value": "24"
+                },
+                {
+                    "name": "32 (XRGB8888)",
+                    "value": "32"
+                }
+            ],
+            "actions": [
+                {
+                    "toReplace": "#define LV_COLOR_DEPTH \\d+",
+                    "newContent": "#define LV_COLOR_DEPTH {value}",
+                    "filePath": "lv_conf.h"
+                }
+            ]
+        },
+        {
+            "type": "dropdown",
+            "label": "Display Driver",
+            "options": [
+                {
+                    "name": "Frame buffer device",
+                    "value": "0"
+                }
+            ]
+        },
+        {
+            "actions": [
+                {
+                    "ifValue": "0",
+                    "toReplace": "#define LV_USE_LINUX_FBDEV \\d+",
+                    "newContent": "#define LV_USE_LINUX_FBDEV 1",
+                    "filePath": "lv_conf.h"
+                }
+            ]
+        }
+    ]
+}

@@ -1,0 +1,38 @@
+#!/bin/sh
+
+# Optional hardware watchdog template. It is deliberately not named
+# S98imx6ull-industrial-camera-watchdog,
+# so copying the deploy directory alone cannot enable it accidentally.
+WATCHDOG_DEV=/dev/watchdog0
+WATCHDOG_PIDFILE=/var/run/hw_watchdog.pid
+
+case "$1" in
+    start)
+        echo "Starting optional hardware watchdog"
+        start-stop-daemon -S -b -m -p "$WATCHDOG_PIDFILE" \
+            -x /sbin/watchdog -- -F -T 60 -t 20 "$WATCHDOG_DEV"
+        ;;
+    stop)
+        echo "Stopping optional hardware watchdog"
+        start-stop-daemon -K -p "$WATCHDOG_PIDFILE" -R TERM/5/KILL/2 -o
+        rm -f "$WATCHDOG_PIDFILE"
+        ;;
+    restart)
+        "$0" stop
+        "$0" start
+        ;;
+    status)
+        if [ -f "$WATCHDOG_PIDFILE" ] && kill -0 "$(cat "$WATCHDOG_PIDFILE")" 2>/dev/null; then
+            echo "hardware watchdog is running"
+            exit 0
+        fi
+        echo "hardware watchdog is stopped"
+        exit 1
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|status}"
+        exit 1
+        ;;
+esac
+
+exit 0

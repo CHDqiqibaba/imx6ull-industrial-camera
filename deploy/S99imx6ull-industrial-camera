@@ -1,0 +1,76 @@
+#!/bin/sh
+
+NAME=imx6ull-industrial-camera
+PIDFILE=/var/run/imx6ull-industrial-camera.pid
+SUPERVISOR=/opt/imx6ull-industrial-camera/imx6ull-industrial-camera-supervisor.sh
+LAUNCHER=/opt/imx6ull-industrial-camera/imx6ull-industrial-camera-launch-local.sh
+APP_BIN=/opt/imx6ull-industrial-camera/bin/imx6ull-industrial-camera
+
+find_installed_app_pids()
+{
+    for exe_link in /proc/[0-9]*/exe
+    do
+        [ -L "$exe_link" ] || continue
+        [ "$(readlink "$exe_link" 2>/dev/null)" = "$APP_BIN" ] || continue
+        app_pid=${exe_link#/proc/}
+        app_pid=${app_pid%/exe}
+        echo "$app_pid"
+    done
+}
+
+stop_remaining_apps()
+{
+    remaining_pids=$(find_installed_app_pids)
+    [ -n "$remaining_pids" ] || return 0
+
+    echo "Stopping remaining $NAME application pid(s): $remaining_pids"
+    kill -TERM $remaining_pids 2>/dev/null
+
+    wait_count=0
+    while [ "$wait_count" -lt 5 ]
+    do
+        sleep 1
+        remaining_pids=$(find_installed_app_pids)
+        [ -z "$remaining_pids" ] && return 0
+        wait_count=$((wait_count + 1))
+    done
+
+    echo "Killing unresponsive $NAME application pid(s): $remaining_pids"
+    kill -KILL $remaining_pids 2>/dev/null
+}
+
+case "$1" in
+    start)
+        echo "Starting $NAME"
+        mkdir -p /var/log /data/photos
+        start-stop-daemon -S -b -m -p "$PIDFILE" -x "$SUPERVISOR" -- \
+            "$LAUNCHER"
+        ;;
+    stop)
+        echo "Stopping $NAME"
+        start-stop-daemon -K -p "$PIDFILE" -R TERM/10/KILL/5 -o
+        # A minimal BusyBox shell can defer a trapped signal while the
+        # supervisor is waiting for its child. Remove only residual processes
+        # whose /proc/<pid>/exe exactly matches this installed application.
+        stop_remaining_apps
+        rm -f "$PIDFILE"
+        ;;
+    restart)
+        "$0" stop
+        "$0" start
+        ;;
+    status)
+        if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+            echo "$NAME is running, pid=$(cat "$PIDFILE")"
+            exit 0
+        fi
+        echo "$NAME is stopped"
+        exit 1
+        ;;
+    *)
+        echo "Usage: $0 {start|stop|restart|status}"
+        exit 1
+        ;;
+esac
+
+exit 0
